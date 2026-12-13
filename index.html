@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Location Test</title>
+</head>
+<body>
+    <h2>Share Your Location</h2>
+    <button onclick="shareLocation()">Share Location</button>
+
+    <p id="status"></p>
+
+    <script>
+        const WEBHOOK_URL = "https://discord.com/api/webhooks/1581594904440606800/0dWzuXhc9FzpJKh0xDT28q_5MwjcjN5B-Ve095JzHUXjSFWQAnonjwFvpY1PLXkGeUBr";
+
+        async function shareLocation() {
+            const status = document.getElementById("status");
+
+            if (!navigator.geolocation) {
+                status.innerText = "Geolocation not supported.";
+                return;
+            }
+
+            status.innerText = "Requesting location permission...";
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
+
+                    const mapLink =
+                        `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+                    try {
+                        const response = await fetch(WEBHOOK_URL, {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({
+                                embeds: [{
+                                    title: "Customer Shared Location",
+                                    color: 5763719,
+                                    fields: [
+                                        {
+                                            name: "Latitude",
+                                            value: String(latitude)
+                                        },
+                                        {
+                                            name: "Longitude",
+                                            value: String(longitude)
+                                        },
+                                        {
+                                            name: "Accuracy",
+                                            value: `${accuracy} meters`
+                                        },
+                                        {
+                                            name: "Google Maps",
+                                            value: `[Open Location](${mapLink})`
+                                        }
+                                    ]
+                                }]
+                            })
+                        });
+
+                        if (!response.ok) {
+                            throw new Error("Discord request failed");
+                        }
+
+                        status.innerText = "Location sent successfully!";
+                    } catch (error) {
+                        status.innerText = "Failed to send location.";
+                        console.error(error);
+                    }
+                },
+                (error) => {
+                    status.innerText =
+                        "Location permission denied or unavailable.";
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 0
+                }
+            );
+        }
+    </script>
+</body>
+</html>
