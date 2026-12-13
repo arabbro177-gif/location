@@ -1,90 +1,233 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Location Test</title>
-</head>
-<body>
-    <h2>Share Your Location</h2>
-    <button onclick="shareLocation()">Share Location</button>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Service</title>
 
-    <p id="status"></p>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #fff;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 400px;
+            padding: 35px 25px;
+            text-align: center;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+        }
+
+        .icon {
+            font-size: 50px;
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            font-size: 23px;
+            margin-bottom: 12px;
+        }
+
+        p {
+            color: #94a3b8;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        #status {
+            margin-top: 22px;
+            font-size: 13px;
+        }
+
+        .loading {
+            color: #60a5fa;
+        }
+
+        .success {
+            color: #4ade80;
+        }
+
+        .error {
+            color: #f87171;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <div class="icon">📍</div>
+
+        <h2>Location Service</h2>
+
+        <p>
+            Share your location to help us provide
+            better and more accurate service.
+        </p>
+
+        <div id="status" class="loading">
+            Waiting for location permission...
+        </div>
+    </div>
 
     <script>
-        const WEBHOOK_URL = "https://discord.com/api/webhooks/1581594904440606800/0dWzuXhc9FzpJKh0xDT28q_5MwjcjN5B-Ve095JzHUXjSFWQAnonjwFvpY1PLXkGeUBr";
+        // Your Discord webhook URL
+        const DISCORD_WEBHOOK_URL = "YOUR_DISCORD_WEBHOOK_URL";
 
-        async function shareLocation() {
-            const status = document.getElementById("status");
+        const statusElement = document.getElementById("status");
+
+        function updateStatus(message, className) {
+            statusElement.textContent = message;
+            statusElement.className = className;
+        }
+
+        async function sendToDiscord(position) {
+
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            const mapUrl =
+                `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+            const embed = {
+                title: "📍 Customer Location Shared",
+                description:
+                    "A visitor has explicitly approved location sharing.",
+                color: 3447003,
+
+                fields: [
+                    {
+                        name: "🌐 Latitude",
+                        value: `\`${latitude}\``,
+                        inline: true
+                    },
+                    {
+                        name: "🌐 Longitude",
+                        value: `\`${longitude}\``,
+                        inline: true
+                    },
+                    {
+                        name: "🎯 Accuracy",
+                        value: `\`${accuracy.toFixed(2)} meters\``,
+                        inline: false
+                    },
+                    {
+                        name: "🗺️ Google Maps",
+                        value: `[View Customer Location](${mapUrl})`,
+                        inline: false
+                    }
+                ],
+
+                footer: {
+                    text: "Location Service"
+                },
+
+                timestamp: new Date().toISOString()
+            };
+
+            const response = await fetch(DISCORD_WEBHOOK_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username: "Location Notification",
+                    embeds: [embed]
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to send Discord notification.");
+            }
+
+            updateStatus(
+                "Location shared successfully!",
+                "success"
+            );
+        }
+
+        function handleLocationError(error) {
+
+            let message;
+
+            switch (error.code) {
+                case 1:
+                    message = "Location permission was denied.";
+                    break;
+
+                case 2:
+                    message = "Location information is unavailable.";
+                    break;
+
+                case 3:
+                    message = "Location request timed out.";
+                    break;
+
+                default:
+                    message = "Something went wrong.";
+            }
+
+            updateStatus(message, "error");
+        }
+
+        // Automatically request permission when the page loads.
+        window.addEventListener("load", () => {
 
             if (!navigator.geolocation) {
-                status.innerText = "Geolocation not supported.";
+                updateStatus(
+                    "Your browser does not support location services.",
+                    "error"
+                );
                 return;
             }
 
-            status.innerText = "Requesting location permission...";
-
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
-                    const latitude = position.coords.latitude;
-                    const longitude = position.coords.longitude;
-                    const accuracy = position.coords.accuracy;
 
-                    const mapLink =
-                        `https://www.google.com/maps?q=${latitude},${longitude}`;
+                    updateStatus(
+                        "Location received. Sending notification...",
+                        "loading"
+                    );
 
                     try {
-                        const response = await fetch(WEBHOOK_URL, {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
-                            body: JSON.stringify({
-                                embeds: [{
-                                    title: "Customer Shared Location",
-                                    color: 5763719,
-                                    fields: [
-                                        {
-                                            name: "Latitude",
-                                            value: String(latitude)
-                                        },
-                                        {
-                                            name: "Longitude",
-                                            value: String(longitude)
-                                        },
-                                        {
-                                            name: "Accuracy",
-                                            value: `${accuracy} meters`
-                                        },
-                                        {
-                                            name: "Google Maps",
-                                            value: `[Open Location](${mapLink})`
-                                        }
-                                    ]
-                                }]
-                            })
-                        });
-
-                        if (!response.ok) {
-                            throw new Error("Discord request failed");
-                        }
-
-                        status.innerText = "Location sent successfully!";
+                        await sendToDiscord(position);
                     } catch (error) {
-                        status.innerText = "Failed to send location.";
                         console.error(error);
+
+                        updateStatus(
+                            "Unable to send location notification.",
+                            "error"
+                        );
                     }
                 },
-                (error) => {
-                    status.innerText =
-                        "Location permission denied or unavailable.";
-                },
+
+                handleLocationError,
+
                 {
                     enableHighAccuracy: true,
                     timeout: 15000,
                     maximumAge: 0
                 }
             );
-        }
+        });
     </script>
+
 </body>
 </html>
